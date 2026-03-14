@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Final Mile Logistics — Dashboard v1</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+:root{--blue:#0d9488;--purple:#0f766e;--green:#059669;--orange:#d97706;--red:#dc2626;--dark:#1a1a2e;--gray:#6b7280;--light:#f8fafc;--border:#e2e8f0}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;color:var(--dark)}
+.dash{max-width:1440px;margin:0 auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.header-left h1{font-size:22px;font-weight:700}
+.header-left .sub{font-size:12px;color:var(--gray);margin-top:2px}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.controls select,.controls button,.controls input[type=date]{padding:7px 14px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;cursor:pointer}
+.view-toggle{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.view-toggle button{border:none;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.view-toggle button.active{background:var(--blue);color:#fff}
+.view-toggle button:not(.active){background:#fff;color:var(--dark)}
+.date-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.date-controls label{font-size:11px;color:var(--gray);font-weight:600}
+.date-controls input[type=date]{padding:5px 8px;font-size:12px;border:1px solid var(--border);border-radius:6px}
+
+.contract-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;margin-left:6px}
+.contract-badge.c1{background:#dbeafe;color:#1e40af}
+.contract-badge.c2{background:#d1fae5;color:#065f46}
+.contract-badge.c3{background:#fef3c7;color:#92400e}
+.peak-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;background:#fef2f2;color:#b91c1c;margin-left:4px}
+
+.alert{background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:12px 18px;margin-bottom:20px;font-size:13px;color:#92400e;display:none;line-height:1.6}
+.alert strong{color:#78350f}
+
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06);position:relative}
+.kpi .lbl{font-size:11px;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.kpi .val{font-size:22px;font-weight:700;margin:4px 0}
+.kpi .chg{font-size:12px;font-weight:600}
+.kpi .chg.up{color:var(--green)}.kpi .chg.down{color:var(--red)}.kpi .chg.flat{color:var(--gray)}
+.kpi .tip{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:100;font-size:12px;line-height:1.6}
+.kpi:hover .tip{display:block}
+.kpi .tip h4{font-size:11px;text-transform:uppercase;color:var(--gray);margin-bottom:4px}
+.kpi .tip .tip-row{display:flex;justify-content:space-between;padding:2px 0}
+.kpi .tip .tip-label{color:var(--gray)}
+.kpi .tip .tip-val{font-weight:600}
+
+.section{display:none}.section.active{display:block}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--dark)}
+.card canvas{max-height:320px}
+.card-full{grid-column:1/-1}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#f8fafc;padding:8px 6px;text-align:left;font-weight:600;border-bottom:2px solid var(--border);color:var(--gray);font-size:11px;text-transform:uppercase;letter-spacing:.3px;cursor:pointer;white-space:nowrap;user-select:none}
+th.asc::after{content:' ▲';font-size:9px}
+th.desc::after{content:' ▼';font-size:9px}
+td{padding:7px 6px;border-bottom:1px solid #f1f5f9}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover{background:#f8fafc}
+.flag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.flag-high{background:#fef2f2;color:#b91c1c}.flag-low{background:#eff6ff;color:#1d4ed8}
+.flag-new{background:#f0fdf4;color:#15803d}.flag-ramp{background:#fefce8;color:#a16207}
+.flag-bulk{background:#faf5ff;color:#7c3aed}.flag-mgr{background:#f0f9ff;color:#0369a1}
+.flag-surge{background:#fef2f2;color:#b91c1c}.flag-peak{background:#fff7ed;color:#c2410c}
+.flag-adj{background:#fef3c7;color:#92400e}
+.tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px}
+.tag-ec{background:#d1fae5;color:#065f46}.tag-mix{background:#dbeafe;color:#1e40af}
+.tag-del{background:#ede9fe;color:#5b21b6}.tag-heavy{background:#fef3c7;color:#92400e}
+.tag-route{background:#f3e8ff;color:#6b21a8}.tag-bulk{background:#faf5ff;color:#7c3aed}
+.tag-mgr{background:#f0f9ff;color:#0369a1}
+.bar-cell{display:flex;align-items:center;height:16px}
+.bar-seg{height:100%;min-width:1px}
+.bar-pu{background:#c4b5fd}.bar-del{background:#8b5cf6}.bar-ec{background:#6d28d9}
+.up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--gray)}
+
+/* Surcharge card */
+.surcharge-bar{height:24px;border-radius:4px;display:flex;overflow:hidden;margin:4px 0}
+.surcharge-bar div{height:100%;min-width:2px}
+
+/* DOW heat cells */
+.dow-heat{text-align:center;font-weight:600;font-size:12px;padding:8px 4px;border-radius:4px}
+.dow-summary{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+.dow-card{background:#f8fafc;border-radius:8px;padding:12px;text-align:center}
+.dow-card .dow-label{font-size:11px;font-weight:600;color:var(--gray);text-transform:uppercase}
+.dow-card .dow-val{font-size:20px;font-weight:700;margin:4px 0}
+.dow-card .dow-sub{font-size:11px;color:var(--gray)}
+
+/* Mobile responsive */
+@media(max-width:900px){
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  .kpi-row{grid-template-columns:repeat(3,1fr)}
+  .dash{padding:12px}
+  header{flex-direction:column;gap:8px}
+  .controls{width:100%;justify-content:flex-start;flex-wrap:wrap}
+  .card canvas{max-height:260px}
+  .card{padding:14px}
+  .view-toggle{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .view-toggle button{white-space:nowrap;padding:8px 14px;font-size:12px}
+}
+@media(max-width:600px){
+  .kpi-row{grid-template-columns:repeat(2,1fr);gap:8px}
+  .kpi{padding:12px}
+  .kpi .val{font-size:18px}
+  .kpi .lbl{font-size:10px}
+  .header-left h1{font-size:18px}
+  .header-left .sub{font-size:10px}
+  .controls{flex-wrap:wrap;gap:6px}
+  .controls select,.controls button,.controls input[type=date]{padding:6px 10px;font-size:12px}
+  .view-toggle button{padding:6px 10px;font-size:11px}
+  .date-controls{flex-wrap:wrap}
+  .card{padding:12px}
+  .card h3{font-size:13px}
+  .card canvas{max-height:220px}
+  table{font-size:11px;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th{padding:6px 4px;font-size:10px}
+  td{padding:5px 4px}
+  .flag{font-size:9px;padding:1px 4px;margin-left:3px}
+  .tag{font-size:9px;padding:1px 6px}
+  .alert{font-size:12px;padding:10px 14px}
+  .dow-summary{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="dash">
+
+<header>
+  <div class="header-left">
+    <h1>Final Mile Logistics</h1>
+    <div class="sub">ISP C8882360 &bull; Station 00265 Morgantown &bull; CSA 308055 &bull; <span id="contractInfo"></span></div>
+  </div>
+  <div class="controls">
+    <a href="index.html" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;text-decoration:none;color:var(--dark);font-weight:600;cursor:pointer">&#8962; Home</a>
+    <a href="https://fml-negotiations.vercel.app" style="padding:7px 14px;border:1px solid #0d9488;border-radius:8px;font-size:13px;background:#f0fdfa;text-decoration:none;color:#0d9488;font-weight:600;cursor:pointer">&#128221; Contract Negotiations</a>
+    <div class="view-toggle">
+      <button id="btnExec" class="active" onclick="setView('exec')">Executive</button>
+      <button id="btnOps" onclick="setView('ops')">Operations</button>
+      <button id="btnTrends" onclick="setView('trends')">Trends</button>
+      <button id="btnDaily" onclick="setView('daily')">Daily</button>
+    </div>
+    <select id="range" onchange="onRangeChange()">
+      <option value="4">Last 4 Weeks</option>
+      <option value="8">Last 8 Weeks</option>
+      <option value="13">Last 13 Weeks</option>
+      <option value="1">Last Week</option>
+      <option value="0" selected>All Data</option>
+      <option value="ytd">YTD</option>
+      <option value="custom">Custom Range</option>
+    </select>
+    <div id="customDates" class="date-controls" style="display:none">
+      <label>From</label><input type="date" id="dateFrom" onchange="render()">
+      <label>To</label><input type="date" id="dateTo" onchange="render()">
+    </div>
+    <button onclick="exportCSV()" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;cursor:pointer;font-weight:600;color:var(--dark)">&#8681; CSV</button>
+  </div>
+</header>
+
+<div id="rangeLabel" style="font-size:12px;color:var(--gray);margin-bottom:8px;font-weight:600"></div>
+<div id="alert" class="alert"></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+  <div id="kpiDateLabel" style="font-size:12px;color:var(--blue);font-weight:600"></div>
+  <div id="kpiCompareLabel" style="font-size:11px;color:var(--gray)"></div>
+</div>
+<div id="kpiRow" class="kpi-row"></div>
+<div id="weeklyDelta" class="card card-full" style="margin-bottom:16px;display:none;border-left:4px solid #0d9488">
+  <h3 style="margin-bottom:8px">What Changed This Week</h3>
+  <div id="deltaContent" style="font-size:13px;line-height:1.8;color:#374151"></div>
+</div>
+
+<!-- EXECUTIVE VIEW -->
+<div id="execView" class="section active">
+  <div class="grid-2">
+    <div class="card"><h3>Where Does the Money Go?</h3><canvas id="cRev"></canvas></div>
+    <div class="card"><h3>How Much Net per Route?</h3><canvas id="cRoute"></canvas></div>
+  </div>
+  <div class="grid-3">
+    <div class="card"><h3>What's the Cost Breakdown? <span style="font-size:11px;font-weight:400;color:var(--gray)">(avg/wk)</span></h3><canvas id="cMix"></canvas></div>
+    <div class="card"><h3>Are Packages Growing?</h3><canvas id="cVolPkg"></canvas></div>
+    <div class="card"><h3>Are Stops Increasing?</h3><canvas id="cVolStop"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><h3>How Much Are Surcharges Costing?</h3><canvas id="cSurcharge"></canvas></div>
+    <div class="card"><h3>How Has the LP Rate Changed?</h3><canvas id="cDesig"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><h3>Fuel Surcharge Trend</h3><canvas id="cFuel"></canvas></div>
+    <div class="card"><h3>Large Package Surcharge Trend</h3><canvas id="cLargePkg"></canvas></div>
+  </div>
+
+  <!-- Weekly Summary Table -->
+  <div class="card card-full" style="margin-bottom:16px">
+    <h3>Week-by-Week Breakdown</h3>
+    <div style="overflow-x:auto">
+    <table id="execTable">
+      <thead><tr>
+        <th data-c="we">Week</th><th data-c="net">Net Settlement</th><th data-c="pd">P&D Rev</th>
+        <th data-c="revRoute">Net/Route</th><th data-c="desig">LP %</th><th data-c="fixPct">Fixed %</th>
+        <th data-c="tp">Total Pkgs</th><th data-c="ts">Total Stops</th>
+        <th data-c="dc">Drivers</th><th data-c="dd">Driver-Days</th>
+        <th data-c="fs">Surge</th><th data-c="peak">Peak</th>
+        <th data-c="adjn">P&D Adj</th>
+      </tr></thead>
+      <tbody id="execBody"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>What's Being Adjusted?</h3>
+      <table>
+        <thead><tr><th>Week</th><th>Count</th><th>Amount</th><th>Notes</th></tr></thead>
+        <tbody id="adjBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Double Stops & Scan Issues</h3>
+      <table>
+        <thead><tr><th>Week</th><th>Doubles</th><th>Non-Scan</th><th>Total Stops</th><th>Dbl %</th></tr></thead>
+        <tbody id="dblBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- OPERATIONS VIEW -->
+<div id="opsView" class="section">
+  <div class="grid-2">
+    <div class="card"><h3>Who's Overworked? — <span id="opsRange">All Data</span> <span style="font-size:11px;font-weight:400;color:var(--gray)">(100 = team avg)</span></h3><canvas id="cIntensity"></canvas>
+      <div style="margin-top:8px;font-size:10px;color:var(--gray)"><span style="color:#dc2626">&bull;</span> Overworked (140+) <span style="color:#f59e0b">&bull;</span> Heavy (115-140) <span style="color:#059669">&bull;</span> Normal (85-115) <span style="color:#3b82f6">&bull;</span> Light (70-85) <span style="color:#9ca3af">&bull;</span> Under (&lt;70)</div>
+    </div>
+    <div class="card"><h3>How Dense Are Deliveries?</h3><canvas id="cPPS"></canvas></div>
+  </div>
+
+  <div class="card card-full" style="margin-bottom:16px">
+    <h3>Driver Scorecard — <span id="opsRange2">All Data</span></h3>
+    <div style="overflow-x:auto">
+    <table id="opsTable">
+      <thead><tr>
+        <th data-c="name">Driver</th>
+        <th data-c="intensityNorm">Workload</th>
+        <th data-c="spd">Stops/Day</th>
+        <th data-c="ppd">Pkgs/Day</th>
+        <th data-c="tot_s">Avg Stops/Wk</th>
+        <th data-c="tot_p">Avg Pkgs/Wk</th>
+        <th data-c="pps">PPS</th>
+        <th data-c="days">Days/Wk</th>
+        <th data-c="mix">Mix</th>
+        <th data-c="role">Role</th>
+        <th data-c="trend">Trend</th>
+      </tr></thead>
+      <tbody id="opsBody"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Who Drives the Most Net? — <span id="revLeaderRange">All Data</span></h3>
+      <canvas id="cRevLeaders"></canvas>
+    </div>
+    <div class="card">
+      <h3>Package Volume by Driver — <span id="opsChartRange">All Data</span></h3>
+      <canvas id="cDrivers"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- TRENDS VIEW -->
+<div id="trendsView" class="section">
+  <div class="grid-2">
+    <div class="card">
+      <h3>How Does Peak Season Compare?</h3>
+      <canvas id="cPeakComp"></canvas>
+    </div>
+    <div class="card">
+      <h3>Month-over-Month: Net & Volume</h3>
+      <canvas id="cMonthly"></canvas>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Which Contract Period Performed Best?</h3>
+      <canvas id="cContractComp"></canvas>
+    </div>
+    <div class="card">
+      <h3>How Do Costs Shift by Contract?</h3>
+      <canvas id="cCostByPeriod"></canvas>
+    </div>
+  </div>
+  <div class="card card-full" style="margin-bottom:16px">
+    <h3>Period-over-Period Summary</h3>
+    <div style="overflow-x:auto">
+    <table id="trendTable">
+      <thead><tr>
+        <th>Period</th><th>Weeks</th><th>Avg Net</th><th>Avg Net/Route</th>
+        <th>Avg Pkgs</th><th>Avg Stops</th><th>Avg Drivers</th><th>Avg Surcharges</th>
+      </tr></thead>
+      <tbody id="trendBody"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- DAILY VIEW (Day-of-Week Analysis) -->
+<div id="dailyView" class="section">
+  <div class="grid-2">
+    <div class="card">
+      <h3>Stops by Day of Week</h3>
+      <canvas id="cDowStops"></canvas>
+    </div>
+    <div class="card">
+      <h3>Packages by Day of Week</h3>
+      <canvas id="cDowPkgs"></canvas>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>E-Commerce % by Day</h3>
+      <canvas id="cDowEc"></canvas>
+    </div>
+    <div class="card">
+      <h3>Daily Volume Trend</h3>
+      <canvas id="cDailyTrend"></canvas>
+    </div>
+  </div>
+  <div class="card card-full" style="margin-bottom:16px">
+    <h3>Day-of-Week Averages <span style="font-size:11px;font-weight:400;color:var(--gray)">(for staffing & reroute planning)</span></h3>
+    <div id="dowSummary"></div>
+  </div>
+  <div class="card card-full" style="margin-bottom:16px">
+    <h3>Daily Detail Table</h3>
+    <div style="overflow-x:auto">
+    <table id="dailyTable">
+      <thead><tr>
+        <th>Date</th><th>Day</th><th>Del Stops</th><th>Del Pkgs</th>
+        <th>PU Stops</th><th>PU Pkgs</th><th>Total Stops</th>
+        <th>E-Com Stops</th><th>E-Com Pkgs</th><th>LP %</th><th>LP $</th>
+      </tr></thead>
+      <tbody id="dailyBody"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ===== DATA LOADED EXTERNALLY FROM data.json =====
+let D, CONTRACTS, DRIVER_ROLES;
+
+(async function() {
+  try {
+    const resp = await fetch('data.json');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const json = await resp.json();
+    D = json.weeks;
+    CONTRACTS = json.contracts;
+    DRIVER_ROLES = json.driverRoles;
+  } catch(e) {
+    document.querySelector('.dash').innerHTML =
+      '<div style="text-align:center;padding:60px;color:#dc2626">' +
+      '<h2>Error Loading Data</h2>' +
+      '<p>Could not load data.json &mdash; ' + e.message + '</p></div>';
+    return;
+  }
+
+
+function parseWE(s){
+  if(!s)return new Date(0);
+  const p=s.split('/');
+  if(p.length===3){
+    const yr=p[2].length===2?2000+parseInt(p[2]):parseInt(p[2]);
+    return new Date(yr,parseInt(p[0])-1,parseInt(p[1]));
+  }
+  return new Date(s);
+}
+
+function weToISO(we){
+  const d=parseWE(we);
+  return d.toISOString().slice(0,10);
+}
+
+function isPeak(we){
+  const d=parseWE(we);
+  return d>=new Date(2025,9,1)&&d<=new Date(2026,0,7); // Oct 1 - Jan 7
+}
+
+function hasSurge(w){return w.fs>0||w.peak>0}
+
+function getContract(we){
+  const d=parseWE(we);
+  for(const c of CONTRACTS){
+    if(d>=parseWE(c.start)&&d<=parseWE(c.end)) return c;
+  }
+  return CONTRACTS[CONTRACTS.length-1];
+}
+
+// Compute driver_days
+D.forEach(w=>{w.driver_days=w.drv.reduce((s,d)=>s+d.days,0)});
+
+let view='exec',charts={},sortState={exec:{col:'we',dir:'desc'},ops:{col:'intensity',dir:'desc'}};
+const fm=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fi=n=>n.toLocaleString('en-US');
+const fp=(cur,prev)=>{if(!prev||prev===0)return{t:'\u2014',c:'flat'};const p=((cur-prev)/prev*100);return{t:(p>=0?'+':'')+p.toFixed(1)+'%',c:p>=0?'up':'down'}};
+
+function onRangeChange(){
+  const v=document.getElementById('range').value;
+  document.getElementById('customDates').style.display=v==='custom'?'flex':'none';
+  if(v==='custom'){
+    if(!document.getElementById('dateFrom').value){
+      document.getElementById('dateFrom').value=weToISO(D[0].we);
+      document.getElementById('dateTo').value=weToISO(D[D.length-1].we);
+    }
+  }
+  render();
+}
+
+function getRange(){
+  const v=document.getElementById('range').value;
+  if(v==='0') return D;
+  if(v==='ytd'){
+    const now=new Date();
+    const yr=now.getFullYear();
+    return D.filter(w=>parseWE(w.we)>=new Date(yr,0,1));
+  }
+  if(v==='custom'){
+    const from=document.getElementById('dateFrom').value;
+    const to=document.getElementById('dateTo').value;
+    if(!from||!to) return D;
+    const fd=new Date(from), td=new Date(to);
+    return D.filter(w=>{const d=parseWE(w.we);return d>=fd&&d<=td});
+  }
+  const r=parseInt(v);
+  return D.slice(-r);
+}
+
+function getCurrent(range){return range.length?range[range.length-1]:D[D.length-1]}
+function getPrev(range){return range.length>1?range[range.length-2]:null}
+
+function setView(v){
+  view=v;
+  ['exec','ops','trends','daily'].forEach(t=>{
+    document.getElementById('btn'+t.charAt(0).toUpperCase()+t.slice(1)).className=v===t?'active':'';
+    document.getElementById(t+'View').className='section'+(v===t?' active':'');
+  });
+  render();
+}
+
+function render(){
+  const range=getRange();
+  if(!range.length) return;
+  const cur=getCurrent(range),prev=getPrev(range);
+  // Update range label
+  document.getElementById('rangeLabel').textContent='Showing: '+range[0].we+' — '+range[range.length-1].we+' ('+range.length+' week'+(range.length>1?'s':'')+')';
+  updateContractInfo(cur);
+  renderKPIs(cur,prev,range);
+  renderAlert(cur,prev,range);
+  if(view==='exec') renderExec(range,cur);
+  else if(view==='ops') renderOps(range);
+  else if(view==='trends') renderTrends(range);
+  else if(view==='daily') renderDaily(range);
+}
+
+function updateContractInfo(w){
+  const c=getContract(w.we);
+  const peakStr=isPeak(w.we)?'<span class="peak-badge">PEAK SEASON</span>':'';
+  document.getElementById('contractInfo').innerHTML=
+    `<span class="contract-badge" style="background:${c.color}20;color:${c.color}">${c.name} (LP ${c.desig}%)</span>${peakStr}`;
+}
+
+function renderKPIs(w,p,range){
+  // Update date label to show full range
+  const n=range.length;
+  document.getElementById('kpiDateLabel').textContent=range[0].we+' \u2014 '+range[n-1].we+' ('+n+' week'+(n>1?'s':'')+')';
+  document.getElementById('kpiCompareLabel').textContent='';
+
+  // Range aggregates
+  const rNet=range.reduce((s,r)=>s+r.net,0);
+  const rPD=range.reduce((s,r)=>s+r.pd,0);
+  const rOC=range.reduce((s,r)=>s+r.oc,0);
+  const rDD=range.reduce((s,r)=>s+(r.driver_days||0),0);
+  const rTP=range.reduce((s,r)=>s+r.pp+r.dp+r.ep,0);
+  const rTS=range.reduce((s,r)=>s+r.ts,0);
+  const rPP=range.reduce((s,r)=>s+r.pp,0);
+  const rDP=range.reduce((s,r)=>s+r.dp,0);
+  const rEP=range.reduce((s,r)=>s+r.ep,0);
+  const rFS=range.reduce((s,r)=>s+r.fs,0);
+  const rPeak=range.reduce((s,r)=>s+r.peak,0);
+  const rAdj=range.reduce((s,r)=>s+(r.adjn||0),0);
+  const rSurge=rFS+rPeak+rAdj;
+  const avgNet=rNet/n;
+  const avgTP=rTP/n;
+  const avgDC=range.reduce((s,r)=>s+r.dc,0)/n;
+  const revRoute=rDD>0?rNet/rDD:0;
+  const peakWeeks=range.filter(r=>isPeak(r.we)).length;
+
+  // Contract period tooltip data
+  const contractGroups={};
+  range.forEach(r=>{
+    const c=getContract(r.we);
+    if(!contractGroups[c.name]) contractGroups[c.name]={name:c.name,desig:c.desig,weeks:0,totalNet:0,totalDD:0,color:c.color};
+    contractGroups[c.name].weeks++;
+    contractGroups[c.name].totalNet+=r.net;
+    contractGroups[c.name].totalDD+=(r.driver_days||0);
+  });
+  const contractTipRows=Object.values(contractGroups).map(c=>{
+    const avgRR=c.totalDD>0?c.totalNet/c.totalDD:0;
+    return `<div class="tip-row"><span class="tip-label">${c.name} (${c.desig}%)</span><span class="tip-val">$${avgRR.toFixed(0)}/route &middot; ${c.weeks}wk</span></div>`;
+  }).join('');
+
+  const kpis=view==='exec'||view==='daily'?[
+    {l:'Net Settlement',v:fm(rNet),d:{t:fm(avgNet)+'/wk avg',c:'flat'},
+     tip:`<h4>Settlement (${n} weeks)</h4>
+       <div class="tip-row"><span class="tip-label">Total</span><span class="tip-val">${fm(rNet)}</span></div>
+       <div class="tip-row"><span class="tip-label">Avg/Week</span><span class="tip-val">${fm(avgNet)}</span></div>
+       <div class="tip-row"><span class="tip-label">P&D Variable</span><span class="tip-val">${fm(rPD)}</span></div>
+       <div class="tip-row"><span class="tip-label">Fixed Charges</span><span class="tip-val">${fm(rOC)}</span></div>`},
+    {l:'Total Packages',v:fi(rTP),d:{t:fi(Math.round(avgTP))+'/wk avg',c:'flat'},
+     tip:`<h4>Packages (${n} weeks)</h4>
+       <div class="tip-row"><span class="tip-label">Pickup</span><span class="tip-val">${fi(rPP)}</span></div>
+       <div class="tip-row"><span class="tip-label">Delivery</span><span class="tip-val">${fi(rDP)}</span></div>
+       <div class="tip-row"><span class="tip-label">E-Commerce</span><span class="tip-val">${fi(rEP)}</span></div>
+       <div class="tip-row"><span class="tip-label">Avg/Week</span><span class="tip-val">${fi(Math.round(avgTP))}</span></div>`},
+    {l:'Net / Route',v:'$'+revRoute.toFixed(0),d:{t:fi(rDD)+' route-days',c:'flat'},
+     tip:`<h4>Net per Route by Contract</h4>${contractTipRows}
+       <div class="tip-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:4px"><span class="tip-label">Total Route-Days</span><span class="tip-val">${fi(rDD)}</span></div>`},
+    {l:'Avg Drivers',v:avgDC.toFixed(1),d:{t:fi(rDD)+' driver-days',c:'flat'},
+     tip:`<h4>Workforce (${n} weeks)</h4>
+       <div class="tip-row"><span class="tip-label">Total Driver-Days</span><span class="tip-val">${fi(rDD)}</span></div>
+       <div class="tip-row"><span class="tip-label">Avg Drivers/Week</span><span class="tip-val">${avgDC.toFixed(1)}</span></div>`},
+    {l:'Surcharges',v:rSurge>0?fm(rSurge):'$0',d:{t:rSurge>0?peakWeeks+' peak wk'+(peakWeeks!==1?'s':''):'None',c:rSurge>0?'down':'flat'},
+     tip:`<h4>Surcharges (${n} weeks)</h4>
+       <div class="tip-row"><span class="tip-label">Surge Stop</span><span class="tip-val">${fm(rFS)}</span></div>
+       <div class="tip-row"><span class="tip-label">Peak Svc Charge</span><span class="tip-val">${fm(rPeak)}</span></div>
+       <div class="tip-row"><span class="tip-label">P&D Adjustments</span><span class="tip-val">${fm(rAdj)}</span></div>
+       <div class="tip-row"><span class="tip-label">Peak Weeks</span><span class="tip-val">${peakWeeks}</span></div>`}
+  ]:[
+    {l:'Avg Drivers',v:avgDC.toFixed(1),d:{t:fi(rDD)+' driver-days',c:'flat'},tip:''},
+    {l:'Driver-Days',v:fi(rDD),d:{t:fi(Math.round(rDD/n))+'/wk avg',c:'flat'},tip:''},
+    {l:'Avg Stops/Day',v:rDD>0?Math.round(rTS/rDD):'—',d:{t:fi(rTS)+' total stops',c:'flat'},tip:''},
+    {l:'Avg Pkgs/Day',v:rDD>0?fi(Math.round(rTP/rDD)):'—',d:{t:fi(rTP)+' total pkgs',c:'flat'},tip:''},
+    {l:'Pkgs/Stop',v:rTS>0?(rTP/rTS).toFixed(1):'—',d:{t:n+' week'+(n>1?'s':''),c:'flat'},tip:''}
+  ];
+  document.getElementById('kpiRow').innerHTML=kpis.map(k=>`
+    <div class="kpi"><div class="lbl">${k.l}</div><div class="val">${k.v}</div>
+    <div class="chg ${k.d.c}">${k.d.t}</div>
+    ${k.tip?'<div class="tip">'+k.tip+'</div>':''}</div>`).join('');
+}
+
+function renderAlert(w,p,range){
+  const a=document.getElementById('alert'),msgs=[];
+  if(w.fs>0) msgs.push('<strong>Surge Stop charges:</strong> '+fm(w.fs)+' this week');
+  if(w.peak>0) msgs.push('<strong>Peak Service Charge:</strong> '+fm(w.peak));
+  if(w.adjn>0) msgs.push('<strong>P&D charge adjustments:</strong> '+w.adj+' items totaling '+fm(w.adjn));
+  if(w.dbl>5) msgs.push('<strong>'+w.dbl+' double stops</strong>');
+  if(p&&w.ts<p.ts*.85) msgs.push('<strong>Volume drop:</strong> '+fi(w.ts)+' stops vs '+fi(p.ts)+' prior week');
+  if(w.cf>w.bf*1.1) msgs.push('<strong>Fuel premium</strong> $'+(w.cf-w.bf).toFixed(3)+' above base');
+  const dd_drv=w.drv.filter(d=>!['bulk','mgr'].includes(DRIVER_ROLES[d.id]||'')).map(d=>({name:d.name,spd:d.days>0?(d.ps+d.ds+d.es)/d.days:0}));
+  const avgSPD=dd_drv.reduce((s,d)=>s+d.spd,0)/dd_drv.length;
+  const overworked=dd_drv.filter(d=>d.spd>avgSPD*1.4).map(d=>d.name);
+  if(overworked.length) msgs.push('<strong>Overworked:</strong> '+overworked.join(', ')+' at 40%+ above team avg stops/day');
+  // Contract change alert
+  if(p&&w.desig!==p.desig) msgs.push('<strong>Contract rate change:</strong> LP moved from '+p.desig+'% to '+w.desig+'%');
+  a.innerHTML=msgs.join('<br>');
+  a.style.display=msgs.length?'block':'none';
+}
+
+function destroyCharts(){Object.values(charts).forEach(c=>{if(c)c.destroy()});charts={}}
+
+function renderExec(range){
+  destroyCharts();
+  const labels=range.map(w=>w.we);
+
+  // ── Weekly Delta ──────────────────────────────────────────────
+  if (range.length >= 2) {
+    const curr = range[range.length - 1];
+    const prev = range[range.length - 2];
+    const deltaEl = document.getElementById('weeklyDelta');
+    deltaEl.style.display = 'block';
+    const d = (a, b) => a - b;
+    const pct = (a, b) => b === 0 ? 0 : ((a - b) / b * 100);
+    const arrow = v => v > 0 ? '\u2191' : v < 0 ? '\u2193' : '\u2192';
+    const cls = (v) => v === 0 ? 'color:#6b7280' : (v > 0 ? 'color:#059669' : 'color:#dc2626');
+    const fmtD = (v, prefix) => `<span style="${cls(v)};font-weight:700">${arrow(v)} ${prefix}${Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0})}</span>`;
+    const fmtPctD = v => `<span style="${cls(v)}">(${v > 0 ? '+' : ''}${v.toFixed(1)}%)</span>`;
+    const netChg = d(curr.net, prev.net);
+    const stopsChg = d(curr.ts, prev.ts);
+    const pkgsChg = d(curr.dp + curr.ep, prev.dp + prev.ep);
+    const dcChg = d(curr.dc, prev.dc);
+    const revRoute = curr.driver_days > 0 ? curr.net / curr.driver_days : 0;
+    const prevRevRoute = prev.driver_days > 0 ? prev.net / prev.driver_days : 0;
+    const rrChg = d(revRoute, prevRevRoute);
+    document.getElementById('deltaContent').innerHTML =
+      `<strong>Week of ${curr.we} vs ${prev.we}:</strong> ` +
+      `Net ${fmtD(netChg, '$')} ${fmtPctD(pct(curr.net, prev.net))} &bull; ` +
+      `Total Stops ${fmtD(stopsChg, '')} &bull; ` +
+      `Packages ${fmtD(pkgsChg, '')} &bull; ` +
+      `Drivers: ${curr.dc} (${dcChg > 0 ? '+' : ''}${dcChg}) &bull; ` +
+      `Net/Route: ${fmtD(Math.round(rrChg), '$')}` +
+      (curr.fs > 0 && prev.fs === 0 ? ' &bull; <span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">Surge charges started</span>' : '') +
+      (curr.fs === 0 && prev.fs > 0 ? ' &bull; <span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">Surge charges ended</span>' : '') +
+      (curr.peak > 0 && prev.peak === 0 ? ' &bull; <span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">Peak service charge started</span>' : '');
+  } else {
+    document.getElementById('weeklyDelta').style.display = 'none';
+  }
+
+  // Settlement — stacked bar with net line (FIX: use separate y-axis for net line)
+  const pdData=range.map(w=>w.pd);
+  const fixedData=range.map(w=>Math.max(0,w.oc-w.adjn));
+  const surchargeData=range.map(w=>w.fs+w.peak+w.adjn);
+  const netData=range.map(w=>w.net);
+  charts.rev=new Chart(document.getElementById('cRev'),{type:'bar',data:{labels,datasets:[
+    {label:'P&D Revenue',data:pdData,backgroundColor:'rgba(13,148,136,0.6)',borderRadius:4,order:2,yAxisID:'y'},
+    {label:'Fixed Charges',data:fixedData,backgroundColor:'rgba(220,38,38,0.25)',borderRadius:4,order:2,yAxisID:'y'},
+    {label:'Surcharges',data:surchargeData,backgroundColor:'rgba(245,158,11,0.5)',borderRadius:4,order:2,yAxisID:'y'},
+    {label:'Net Due',data:netData,type:'line',borderColor:'#1a1a2e',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a1a2e',order:1,yAxisID:'y1'}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:12,font:{size:11}}},
+    tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed.y;return ctx.dataset.label+': $'+v.toLocaleString(undefined,{minimumFractionDigits:0})}}}},
+    scales:{x:{stacked:true},
+      y:{stacked:true,ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Revenue Components',font:{size:10}}},
+      y1:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Net Settlement',font:{size:10}}}
+    }}});
+
+  // Net per Route with contract band colors
+  const routeData=range.map(w=>w.driver_days>0?w.net/w.driver_days:0);
+  const barColors=range.map(w=>{const c=getContract(w.we);return c.color+'99'});
+  const routeMin=Math.min(...routeData)*0.9;
+  charts.route=new Chart(document.getElementById('cRoute'),{type:'bar',data:{labels,datasets:[
+    {label:'Net / Driver-Day',data:routeData,backgroundColor:barColors,borderRadius:4}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{
+    const w=range[ctx.dataIndex];const c=getContract(w.we);
+    return '$'+ctx.parsed.y.toFixed(0)+'/route ('+c.name+' \u00b7 LP '+c.desig+'%)'}}}},
+    scales:{y:{min:Math.max(0,Math.floor(routeMin/50)*50),ticks:{callback:v=>'$'+v.toFixed(0)},title:{display:true,text:'Net Settlement per Driver-Day',font:{size:11}}}}}});
+
+  // Mix doughnut — range average
+  const n=range.length;
+  const avgPD=range.reduce((s,r)=>s+r.pd,0)/n;
+  const avgSvc=range.reduce((s,r)=>s+r.svc,0)/n;
+  const avgLg=range.reduce((s,r)=>s+r.lg,0)/n;
+  const avgTD=range.reduce((s,r)=>s+r.td,0)/n;
+  const avgSurcharge=range.reduce((s,r)=>s+r.fs+r.peak+r.adjn,0)/n;
+  const avgOC=range.reduce((s,r)=>s+r.oc,0)/n;
+  charts.mix=new Chart(document.getElementById('cMix'),{type:'doughnut',data:{
+    labels:['P&D Variable','Service Charge','Large Package','Time Definite',avgSurcharge>0?'Surcharges':'Other Fixed'],
+    datasets:[{data:[Math.round(avgPD),Math.round(avgSvc),Math.round(avgLg),Math.round(avgTD),avgSurcharge>0?Math.round(avgSurcharge):Math.round(avgOC-avgSvc-avgTD-avgLg)],
+      backgroundColor:['#2563eb','#dc2626','#f59e0b','#8b5cf6',avgSurcharge>0?'#ef4444':'#9ca3af'],borderWidth:0}]
+  },options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+    tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed;const t=ctx.dataset.data.reduce((a,b)=>a+b,0);return ctx.label+': $'+v.toLocaleString()+' avg/wk ('+(v/t*100).toFixed(1)+'%)'}}}}}});
+
+  // Package Volume — green family
+  charts.volPkg=new Chart(document.getElementById('cVolPkg'),{type:'bar',data:{labels,datasets:[
+    {label:'Pickup',data:range.map(w=>w.pp),backgroundColor:'#86efac',stack:'s'},
+    {label:'Delivery',data:range.map(w=>w.dp),backgroundColor:'#22c55e',stack:'s'},
+    {label:'E-Commerce',data:range.map(w=>w.ep),backgroundColor:'#15803d',stack:'s'}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}}},
+    scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>v.toLocaleString()},title:{display:true,text:'Packages',font:{size:11}}}}}});
+
+  // Stop Volume — purple family
+  charts.volStop=new Chart(document.getElementById('cVolStop'),{type:'bar',data:{labels,datasets:[
+    {label:'Pickup',data:range.map(w=>w.ps),backgroundColor:'#c4b5fd',stack:'s'},
+    {label:'Delivery',data:range.map(w=>w.dss),backgroundColor:'#8b5cf6',stack:'s'},
+    {label:'E-Commerce',data:range.map(w=>w.es),backgroundColor:'#6d28d9',stack:'s'}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}}},
+    scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>v.toLocaleString()},title:{display:true,text:'Stops',font:{size:11}}}}}});
+
+  // Surcharges & Peak chart
+  charts.surcharge=new Chart(document.getElementById('cSurcharge'),{type:'bar',data:{labels,datasets:[
+    {label:'Surge Stop',data:range.map(w=>w.fs),backgroundColor:'rgba(220,38,38,0.5)',borderRadius:4,stack:'s'},
+    {label:'Peak Service',data:range.map(w=>w.peak),backgroundColor:'rgba(245,158,11,0.5)',borderRadius:4,stack:'s'},
+    {label:'P&D Adjustments',data:range.map(w=>w.adjn),backgroundColor:'rgba(139,92,246,0.4)',borderRadius:4,stack:'s'}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+    tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toLocaleString(undefined,{minimumFractionDigits:0})}}},
+    scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Surcharges ($)',font:{size:11}}}}}});
+
+  // LP Rate chart (renamed from DESIG)
+  const desigData=range.map(w=>w.desig);
+  const desigMin=Math.min(...desigData);
+  const desigMax=Math.max(...desigData);
+  const desigPad=(desigMax-desigMin)*0.3||0.5;
+  charts.desig=new Chart(document.getElementById('cDesig'),{type:'line',data:{labels,datasets:[
+    {label:'LP %',data:desigData,borderColor:'#0d9488',backgroundColor:'rgba(13,148,136,0.08)',fill:true,stepped:'before',pointRadius:5,borderWidth:2.5,
+      pointBackgroundColor:range.map(w=>getContract(w.we).color)}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{
+    const w=range[ctx.dataIndex];const c=getContract(w.we);return c.name+': '+ctx.parsed.y.toFixed(2)+'%'}}}},
+    scales:{y:{min:Math.max(0,Math.floor((desigMin-desigPad)*10)/10),max:Math.ceil((desigMax+desigPad)*10)/10,
+      title:{display:true,text:'Large Package (LP) %',font:{size:11}}}}}});
+
+  // Fuel — bar chart for weekly fuel surcharge amount, with rate overlay where available
+  const fuelAmts=range.map(w=>w.fuel_amt||0);
+  const fuelDatasets=[{label:'Fuel Surcharge ($)',data:fuelAmts,backgroundColor:'rgba(220,38,38,0.4)',borderRadius:4,yAxisID:'y'}];
+  const hasFuelRates=range.some(w=>w.cf>0);
+  if(hasFuelRates){
+    fuelDatasets.push({label:'Current Rate',data:range.map(w=>w.cf||null),borderColor:'#dc2626',borderWidth:2,pointRadius:3,type:'line',tension:.3,yAxisID:'y1',spanGaps:true});
+    fuelDatasets.push({label:'Base Rate',data:range.map(w=>w.bf||null),borderColor:'#9ca3af',borderDash:[5,5],pointRadius:0,type:'line',yAxisID:'y1',spanGaps:true});
+  }
+  charts.fuel=new Chart(document.getElementById('cFuel'),{type:'bar',data:{labels,datasets:fuelDatasets},
+    options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+      tooltip:{callbacks:{label:ctx=>{
+        if(ctx.dataset.yAxisID==='y1') return ctx.dataset.label+': $'+ctx.parsed.y.toFixed(3)+'/gal';
+        return 'Fuel Surcharge: $'+ctx.parsed.y.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})
+      }}}},
+    scales:{y:{beginAtZero:true,ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Fuel Surcharge ($)',font:{size:10}}},
+      ...(hasFuelRates?{y1:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>'$'+v.toFixed(2)},title:{display:true,text:'Rate ($/gal)',font:{size:10}}}}:{})
+    }}});
+
+  // Large Package
+  charts.largePkg=new Chart(document.getElementById('cLargePkg'),{type:'bar',data:{labels,datasets:[
+    {label:'Large Pkg Surcharge',data:range.map(w=>w.lg),backgroundColor:'rgba(245,158,11,0.5)',borderRadius:4}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toLocaleString()}}},
+    scales:{y:{beginAtZero:true,ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Large Package Surcharge ($)',font:{size:11}}}}}});
+
+  // Summary table
+  const tb=document.getElementById('execBody');
+  const st=sortState.exec;
+  let rows=range.map(w=>{
+    const tp=w.pp+w.dp+w.ep;
+    const dd=w.driver_days;
+    const c=getContract(w.we);
+    return{we:w.we,net:w.net,pd:w.pd,revRoute:dd>0?w.net/dd:0,desig:w.desig,fixPct:w.oc/w.tc,
+      tp,ts:w.ts,dc:w.dc,dd,fs:w.fs,peak:w.peak,adjn:w.adjn,adj:w.adj,contract:c,isPeak:isPeak(w.we)};
+  });
+  rows.sort((a,b)=>{let va=a[st.col],vb=b[st.col];if(st.col==='we'){va=parseWE(va).getTime();vb=parseWE(vb).getTime()}else if(typeof va==='string'){va=va.toLowerCase();vb=vb.toLowerCase()}return st.dir==='asc'?(va>vb?1:-1):(va<vb?1:-1)});
+  tb.innerHTML=rows.map(r=>{
+    const peakBadge=r.isPeak?'<span class="flag flag-peak">Peak</span>':'';
+    const contractDot=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${r.contract.color};margin-right:4px"></span>`;
+    return `<tr>
+      <td>${contractDot}${r.we}${peakBadge}</td><td class="num"><strong>${fm(r.net)}</strong></td><td class="num">${fm(r.pd)}</td>
+      <td class="num"><strong>$${r.revRoute.toFixed(0)}</strong></td>
+      <td class="num">${r.desig}%</td>
+      <td class="num">${(r.fixPct*100).toFixed(1)}%</td>
+      <td class="num">${fi(r.tp)}</td><td class="num">${fi(r.ts)}</td>
+      <td class="num">${r.dc}</td><td class="num">${r.dd}</td>
+      <td class="num">${r.fs>0?'<span class="flag flag-surge">$'+fi(Math.round(r.fs))+'</span>':'\u2014'}</td>
+      <td class="num">${r.peak>0?'<span class="flag flag-peak">$'+fi(Math.round(r.peak))+'</span>':'\u2014'}</td>
+      <td class="num">${r.adjn>0?'<span class="flag flag-adj">$'+fi(Math.round(r.adjn))+'</span>':'\u2014'}</td>
+    </tr>`;}).join('');
+  updateSortHeaders('execTable',st);
+
+  // Detail tables
+  document.getElementById('adjBody').innerHTML=range.map(r=>`<tr><td>${r.we}</td><td class="num">${r.adj}</td><td class="num">${fm(r.adjn)}</td><td style="font-size:11px;color:var(--gray)">${r.adjn>0?r.adj+' line items':'No adjustments'}</td></tr>`).join('');
+  document.getElementById('dblBody').innerHTML=range.map(r=>`<tr><td>${r.we}</td><td class="num">${r.dbl}</td><td class="num">${r.ns}</td><td class="num">${fi(r.ts)}</td><td class="num">${r.ts>0?(r.dbl/r.ts*100).toFixed(2):'0.00'}%</td></tr>`).join('');
+}
+
+function renderOps(range){
+  destroyCharts();
+  document.getElementById('weeklyDelta').style.display='none';
+  const labels=range.map(w=>w.we);
+  const rangeLabel=document.getElementById('range').selectedOptions[0].text;
+  ['opsRange','opsRange2','opsChartRange','revLeaderRange'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.textContent=rangeLabel;
+  });
+
+  const drvAgg={};
+  range.forEach((w,wi)=>{
+    w.drv.forEach(d=>{
+      if(!drvAgg[d.id]) drvAgg[d.id]={name:d.name,weeks:0,ps:0,pp:0,ds:0,dp:0,es:0,ep:0,days:0,history:[]};
+      const a=drvAgg[d.id];
+      a.weeks++;a.ps+=d.ps;a.pp+=d.pp;a.ds+=d.ds;a.dp+=d.dp;a.es+=d.es;a.ep+=d.ep;a.days+=d.days;
+      a.history.push({we:w.we,ts:d.ps+d.ds+d.es,tp:d.pp+d.dp+d.ep});
+    });
+  });
+
+  const drivers=Object.entries(drvAgg).map(([id,a])=>{
+    const ts=a.ps+a.ds+a.es,tp=a.pp+a.dp+a.ep,wk=a.weeks;
+    const avgS=ts/wk,avgP=tp/wk,avgD=a.days/wk;
+    const pps=ts>0?tp/ts:0,spd=a.days>0?ts/a.days:0,ppd=a.days>0?tp/a.days:0;
+    const rawIntensity=spd; // stops/day is primary workload metric
+    const ecPct=ts>0?a.es/ts:0,puPct=ts>0?a.ps/ts:0,delPct=ts>0?a.ds/ts:0;
+    const knownRole=DRIVER_ROLES[id];
+    let role;
+    if(knownRole)role=knownRole;
+    else if(pps>=2.5)role='heavy';
+    else if(ecPct>.6)role='ec';
+    else if(puPct>.2&&delPct>.2)role='mix';
+    else if(pps<1.5&&avgS>200)role='route';
+    else if(delPct>.4)role='del';
+    else role='ec';
+    const h=a.history;
+    let trend=0;
+    if(h.length>=2)trend=((h[h.length-1].ts-h[0].ts)/h[0].ts)*100;
+    return{id,name:a.name,weeks:wk,tot_s:Math.round(avgS),tot_p:Math.round(avgP),pps:Math.round(pps*10)/10,
+      days:Math.round(avgD*10)/10,spd:Math.round(spd),ppd:Math.round(ppd),
+      ps:Math.round(a.ps/wk),ds:Math.round(a.ds/wk),es:Math.round(a.es/wk),
+      pp_avg:Math.round(a.pp/wk),dp_avg:Math.round(a.dp/wk),ep_avg:Math.round(a.ep/wk),
+      role,trend:Math.round(trend),ecPct,raw_days:a.days,raw_pkgs:tp,raw_stops:ts,
+      intensity:Math.round(rawIntensity),stopShare:ts};
+  });
+
+  const routeDrivers=drivers.filter(d=>!['bulk','mgr'].includes(d.role)&&d.days>0&&d.tot_s>30);
+  const teamAvgSPD=routeDrivers.length>0?routeDrivers.reduce((s,d)=>s+d.spd,0)/routeDrivers.length:1;
+  // Workload score: 100 = team average stops/day. Under 70 = light, over 140 = overworked
+  drivers.forEach(d=>{d.intensityNorm=teamAvgSPD>0?Math.min(200,Math.round(d.spd/teamAvgSPD*100)):0});
+
+  const roleLabels={ec:'E-Commerce',mix:'Balanced',del:'Delivery',heavy:'Heavy Load',route:'Route Runner',bulk:'Bulk/Dock',mgr:'Manager'};
+  const roleColors={ec:'#059669',mix:'#2563eb',del:'#7c3aed',heavy:'#d97706',route:'#8b5cf6',bulk:'#a855f7',mgr:'#0ea5e9'};
+
+  // Intensity scatter — workload score zones (100 = team avg)
+  const zoneLabel=s=>s>140?'Overworked':s>115?'Heavy':s>=85?'Normal':s>=70?'Light':'Under';
+  const zoneColor=s=>s>140?'#dc2626':s>115?'#f59e0b':s>=85?'#059669':s>=70?'#3b82f6':'#9ca3af';
+  const scatterData=drivers.filter(d=>d.days>0&&d.tot_s>30).map(d=>({x:d.spd,y:d.ppd,name:d.name,role:d.role,intensity:d.intensityNorm}));
+  charts.intensity=new Chart(document.getElementById('cIntensity'),{type:'scatter',data:{
+    datasets:[{data:scatterData.map(d=>({x:d.x,y:d.y})),
+      backgroundColor:scatterData.map(d=>zoneColor(d.intensity)),
+      pointRadius:scatterData.map(d=>Math.max(6,Math.min(14,d.intensity/10))),pointHoverRadius:14}]
+  },options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{
+    label:ctx=>{const d=scatterData[ctx.dataIndex];return d.name+': '+d.x+' stops/day, '+d.y+' pkgs/day \u2014 Score '+d.intensity+' ('+zoneLabel(d.intensity)+')'}}}},
+    scales:{x:{title:{display:true,text:'Stops / Day (team avg: '+Math.round(teamAvgSPD)+')',font:{size:11}}},y:{title:{display:true,text:'Packages / Day',font:{size:11}}}}}});
+
+  // PPS
+  charts.pps=new Chart(document.getElementById('cPPS'),{type:'line',data:{labels,datasets:[
+    {label:'Pickup',data:range.map(w=>w.ps>0?w.pp/w.ps:0),borderColor:'#86efac',borderWidth:2.5,tension:.3,pointRadius:4},
+    {label:'Delivery',data:range.map(w=>w.dss>0?w.dp/w.dss:0),borderColor:'#22c55e',borderWidth:2.5,tension:.3,pointRadius:4},
+    {label:'E-Commerce',data:range.map(w=>w.es>0?w.ep/w.es:0),borderColor:'#15803d',borderWidth:2.5,tension:.3,pointRadius:4}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:12,font:{size:11}}}},
+    scales:{y:{beginAtZero:true,title:{display:true,text:'Packages per Stop',font:{size:11}},ticks:{callback:v=>v.toFixed(1)}}}}});
+
+  // Driver table — improved colors for workload zones
+  const teamAvgStops=routeDrivers.length>0?routeDrivers.reduce((s,d)=>s+d.tot_s,0)/routeDrivers.length:1;
+  const st=sortState.ops;
+  drivers.sort((a,b)=>{let va=a[st.col],vb=b[st.col];if(typeof va==='string'){va=va.toLowerCase();vb=vb.toLowerCase()}return st.dir==='asc'?(va>vb?1:-1):(va<vb?1:-1)});
+  const maxS=Math.max(...drivers.map(d=>d.tot_s),1);
+  document.getElementById('opsBody').innerHTML=drivers.map(d=>{
+    const puW=Math.round(d.ps/maxS*120),delW=Math.round(d.ds/maxS*120),ecW=Math.round(d.es/maxS*120);
+    let flags='';
+    if(d.role==='bulk')flags+='<span class="flag flag-bulk">Bulk</span>';
+    else if(d.role==='mgr')flags+='<span class="flag flag-mgr">Mgr</span>';
+    else{
+      if(d.intensityNorm>140&&d.tot_s>30)flags+='<span class="flag flag-high">Overworked</span>';
+      else if(d.intensityNorm>115&&d.tot_s>30)flags+='<span class="flag flag-surge">Heavy</span>';
+      else if(d.intensityNorm<70&&d.tot_s>30&&d.weeks>1)flags+='<span class="flag flag-low">Under</span>';
+    }
+    if(d.weeks>=2&&d.weeks<=3&&d.tot_s<teamAvgStops*0.7&&!['bulk','mgr'].includes(d.role))flags+='<span class="flag flag-ramp">Ramping</span>';
+    if(d.weeks===1)flags+='<span class="flag flag-new">New</span>';
+    const trendArrow=d.trend>15?'<span class="up">\u25B2'+d.trend+'%</span>':d.trend<-15?'<span class="down">\u25BC'+Math.abs(d.trend)+'%</span>':'<span class="flat">\u2014</span>';
+    // Workload cell with background tint for visual clarity
+    const zoneBg=d.intensityNorm>140?'#fef2f2':d.intensityNorm>115?'#fffbeb':d.intensityNorm>=85?'#f0fdf4':d.intensityNorm>=70?'#eff6ff':'#f9fafb';
+    return `<tr>
+      <td><strong>${d.name}</strong>${flags}</td>
+      <td class="num" style="color:${zoneColor(d.intensityNorm)};background:${zoneBg};font-weight:700;border-radius:4px"><strong>${d.intensityNorm}</strong></td>
+      <td class="num">${d.spd}</td><td class="num">${fi(d.ppd)}</td>
+      <td class="num">${fi(d.tot_s)}</td><td class="num">${fi(d.tot_p)}</td>
+      <td class="num">${d.pps.toFixed(1)}</td><td class="num">${d.days.toFixed(1)}</td>
+      <td><div class="bar-cell"><div class="bar-seg bar-pu" style="width:${puW}px"></div><div class="bar-seg bar-del" style="width:${delW}px"></div><div class="bar-seg bar-ec" style="width:${ecW}px"></div></div></td>
+      <td><span class="tag tag-${d.role}">${roleLabels[d.role]||d.role}</span></td>
+      <td class="num">${trendArrow}</td></tr>`;
+  }).join('');
+  updateSortHeaders('opsTable',st);
+
+  // Revenue Leaders — Net settlement allocated by stop share
+  const totalStopsRange=range.reduce((s,w)=>s+w.ts,0);
+  const totalNetRange=range.reduce((s,w)=>s+w.net,0);
+  const revenueDrivers=drivers.filter(d=>d.raw_stops>0).map(d=>{
+    const netShare=(d.raw_stops/totalStopsRange)*totalNetRange;
+    const totalDriverStops=d.raw_stops;
+    return{name:d.name,rev:netShare,
+      puRev:Math.round(totalDriverStops>0?(d.ps*d.weeks/totalDriverStops)*netShare:0),
+      delRev:Math.round(totalDriverStops>0?(d.ds*d.weeks/totalDriverStops)*netShare:0),
+      ecRev:Math.round(totalDriverStops>0?(d.es*d.weeks/totalDriverStops)*netShare:0),role:d.role};
+  }).sort((a,b)=>b.rev-a.rev);
+  charts.revLeaders=new Chart(document.getElementById('cRevLeaders'),{type:'bar',data:{
+    labels:revenueDrivers.map(d=>d.name.split(' ')[1]),
+    datasets:[
+      {label:'Pickup',data:revenueDrivers.map(d=>d.puRev),backgroundColor:'#93c5fd'},
+      {label:'Delivery',data:revenueDrivers.map(d=>d.delRev),backgroundColor:'#0d9488'},
+      {label:'E-Commerce',data:revenueDrivers.map(d=>d.ecRev),backgroundColor:'#1e40af'}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:12,font:{size:11}}},
+      tooltip:{callbacks:{afterBody:()=>'(Est. net settlement by stop share)'}}},
+    scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+
+  // Driver comparison
+  const chartDrv=drivers.filter(d=>d.ppd>0).sort((a,b)=>b.ppd-a.ppd);
+  charts.drv=new Chart(document.getElementById('cDrivers'),{type:'bar',data:{
+    labels:chartDrv.map(d=>d.name.split(' ')[1]),
+    datasets:[
+      {label:'PU Pkgs/Wk',data:chartDrv.map(d=>d.pp_avg),backgroundColor:'#86efac'},
+      {label:'Del Pkgs/Wk',data:chartDrv.map(d=>d.dp_avg),backgroundColor:'#22c55e'},
+      {label:'Ecom Pkgs/Wk',data:chartDrv.map(d=>d.ep_avg),backgroundColor:'#15803d'}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:12,font:{size:11}}}},
+    scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>v.toLocaleString()}}}}});
+}
+
+function updateSortHeaders(tableId,st){
+  document.querySelectorAll('#'+tableId+' th').forEach(th=>{
+    th.classList.remove('asc','desc');
+    if(th.dataset.c===st.col)th.classList.add(st.dir);
+  });
+}
+
+document.querySelectorAll('#execTable th, #opsTable th').forEach(th=>{
+  th.addEventListener('click',()=>{
+    const c=th.dataset.c;if(!c||c==='mix')return;
+    const tbl=th.closest('table').id.includes('exec')?'exec':'ops';
+    const s=sortState[tbl];
+    if(s.col===c)s.dir=s.dir==='desc'?'asc':'desc';
+    else{s.col=c;s.dir='desc'}
+    render();
+  });
+});
+
+function renderTrends(range){
+  destroyCharts();
+  document.getElementById('weeklyDelta').style.display='none';
+
+  // Separate peak vs non-peak weeks
+  const peakWeeks=range.filter(w=>isPeak(w.we));
+  const normalWeeks=range.filter(w=>!isPeak(w.we));
+  const avg=(arr,fn)=>arr.length>0?arr.reduce((s,w)=>s+fn(w),0)/arr.length:0;
+
+  // Peak vs Non-Peak grouped bar
+  const peakLabels=['Net Settlement','P&D Revenue','Total Packages','Total Stops','Surcharges'];
+  const peakData=[avg(peakWeeks,w=>w.net),avg(peakWeeks,w=>w.pd),avg(peakWeeks,w=>w.pp+w.dp+w.ep),avg(peakWeeks,w=>w.ts),avg(peakWeeks,w=>w.fs+w.peak)];
+  const normData=[avg(normalWeeks,w=>w.net),avg(normalWeeks,w=>w.pd),avg(normalWeeks,w=>w.pp+w.dp+w.ep),avg(normalWeeks,w=>w.ts),avg(normalWeeks,w=>w.fs+w.peak)];
+  // Normalize to percentages relative to normal (normal=100)
+  const pctData=peakData.map((v,i)=>normData[i]>0?Math.round(v/normData[i]*100):0);
+  const normPct=normData.map(()=>100);
+  charts.peakComp=new Chart(document.getElementById('cPeakComp'),{type:'bar',data:{labels:peakLabels,datasets:[
+    {label:'Peak ('+peakWeeks.length+' wks)',data:pctData,backgroundColor:'rgba(220,38,38,0.5)',borderRadius:4},
+    {label:'Normal ('+normalWeeks.length+' wks)',data:normPct,backgroundColor:'rgba(13,148,136,0.4)',borderRadius:4}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+    tooltip:{callbacks:{label:ctx=>{
+      const i=ctx.dataIndex;const isP=ctx.datasetIndex===0;
+      const val=isP?peakData[i]:normData[i];
+      const label=ctx.dataset.label;
+      if(i<=1) return label+': $'+Math.round(val).toLocaleString()+' avg/wk ('+ctx.parsed.y+'%)';
+      return label+': '+Math.round(val).toLocaleString()+' avg/wk ('+ctx.parsed.y+'%)'
+    }}}},scales:{y:{ticks:{callback:v=>v+'%'},title:{display:true,text:'% of Normal Period',font:{size:11}}}}}});
+
+  // Monthly trends
+  const months={};
+  range.forEach(w=>{
+    const d=parseWE(w.we);
+    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const label=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+String(d.getFullYear()).slice(2);
+    if(!months[key]) months[key]={label,net:0,pkgs:0,stops:0,weeks:0};
+    months[key].net+=w.net;months[key].pkgs+=w.pp+w.dp+w.ep;months[key].stops+=w.ts;months[key].weeks++;
+  });
+  const mKeys=Object.keys(months).sort();
+  const mLabels=mKeys.map(k=>months[k].label);
+  charts.monthly=new Chart(document.getElementById('cMonthly'),{type:'bar',data:{labels:mLabels,datasets:[
+    {label:'Avg Net/Wk',data:mKeys.map(k=>Math.round(months[k].net/months[k].weeks)),backgroundColor:'rgba(13,148,136,0.5)',borderRadius:4,yAxisID:'y'},
+    {label:'Avg Pkgs/Wk',data:mKeys.map(k=>Math.round(months[k].pkgs/months[k].weeks)),type:'line',borderColor:'#059669',borderWidth:2,pointRadius:4,yAxisID:'y1'}
+  ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+    tooltip:{callbacks:{label:ctx=>{
+      const v=ctx.parsed.y;return ctx.dataset.label+': '+(ctx.datasetIndex===0?'$'+v.toLocaleString():v.toLocaleString())}}}},
+    scales:{y:{position:'left',ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Net Settlement',font:{size:11}}},
+      y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Packages',font:{size:11}}}}}});
+
+  // Contract period comparison
+  const cGroups={};
+  range.forEach(w=>{
+    const c=getContract(w.we);
+    if(!cGroups[c.name]) cGroups[c.name]={name:c.name,desig:c.desig,color:c.color,weeks:0,net:0,pd:0,pkgs:0,stops:0,dd:0,surcharge:0,oc:0};
+    const g=cGroups[c.name];
+    g.weeks++;g.net+=w.net;g.pd+=w.pd;g.pkgs+=w.pp+w.dp+w.ep;g.stops+=w.ts;g.dd+=w.driver_days;g.surcharge+=w.fs+w.peak;g.oc+=w.oc;
+  });
+  const cArr=Object.values(cGroups);
+  charts.contractComp=new Chart(document.getElementById('cContractComp'),{type:'bar',data:{
+    labels:cArr.map(c=>c.name+' ('+c.desig+'%)'),
+    datasets:[
+      {label:'Avg Net/Wk',data:cArr.map(c=>Math.round(c.net/c.weeks)),backgroundColor:cArr.map(c=>c.color+'99'),borderRadius:4}
+    ]},options:{responsive:true,maintainAspectRatio:true,indexAxis:'horizontal',
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>{const c=cArr[ctx.dataIndex];return [
+        'Net/Wk: $'+Math.round(c.net/c.weeks).toLocaleString(),
+        'Net/Route: $'+Math.round(c.net/c.dd).toLocaleString(),
+        'Pkgs/Wk: '+Math.round(c.pkgs/c.weeks).toLocaleString(),
+        c.weeks+' weeks'
+      ]}}}},scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString()}}}}});
+
+  // Cost structure by contract period
+  charts.costByPeriod=new Chart(document.getElementById('cCostByPeriod'),{type:'bar',data:{
+    labels:cArr.map(c=>c.name),
+    datasets:[
+      {label:'P&D Variable',data:cArr.map(c=>Math.round(c.pd/c.weeks)),backgroundColor:'rgba(13,148,136,0.6)',stack:'s'},
+      {label:'Fixed Charges',data:cArr.map(c=>Math.round(c.oc/c.weeks)),backgroundColor:'rgba(220,38,38,0.25)',stack:'s'},
+      {label:'Surcharges',data:cArr.map(c=>Math.round(c.surcharge/c.weeks)),backgroundColor:'rgba(245,158,11,0.5)',stack:'s'}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}}},
+    scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+v.toLocaleString()},title:{display:true,text:'Avg $ per Week',font:{size:11}}}}}});
+
+  // Period summary table
+  const allPeriods=[
+    ...cArr.map(c=>({
+      period:c.name+' (LP '+c.desig+'%)',weeks:c.weeks,
+      avgNet:c.net/c.weeks,avgNetRoute:c.dd>0?c.net/c.dd:0,
+      avgPkgs:c.pkgs/c.weeks,avgStops:c.stops/c.weeks,
+      avgDrivers:c.dd/c.weeks/6,avgSurcharge:c.surcharge/c.weeks
+    })),
+    {period:'Peak Season',weeks:peakWeeks.length,
+      avgNet:avg(peakWeeks,w=>w.net),avgNetRoute:avg(peakWeeks,w=>w.driver_days>0?w.net/w.driver_days:0),
+      avgPkgs:avg(peakWeeks,w=>w.pp+w.dp+w.ep),avgStops:avg(peakWeeks,w=>w.ts),
+      avgDrivers:avg(peakWeeks,w=>w.dc),avgSurcharge:avg(peakWeeks,w=>w.fs+w.peak)},
+    {period:'Non-Peak',weeks:normalWeeks.length,
+      avgNet:avg(normalWeeks,w=>w.net),avgNetRoute:avg(normalWeeks,w=>w.driver_days>0?w.net/w.driver_days:0),
+      avgPkgs:avg(normalWeeks,w=>w.pp+w.dp+w.ep),avgStops:avg(normalWeeks,w=>w.ts),
+      avgDrivers:avg(normalWeeks,w=>w.dc),avgSurcharge:avg(normalWeeks,w=>w.fs+w.peak)}
+  ];
+  document.getElementById('trendBody').innerHTML=allPeriods.map(p=>`<tr>
+    <td><strong>${p.period}</strong></td><td class="num">${p.weeks}</td>
+    <td class="num">${fm(Math.round(p.avgNet))}</td><td class="num">$${Math.round(p.avgNetRoute)}</td>
+    <td class="num">${fi(Math.round(p.avgPkgs))}</td><td class="num">${fi(Math.round(p.avgStops))}</td>
+    <td class="num">${typeof p.avgDrivers==='number'?p.avgDrivers.toFixed(1):p.avgDrivers}</td>
+    <td class="num">${fm(Math.round(p.avgSurcharge))}</td>
+  </tr>`).join('');
+}
+
+// ===== NEW: DAILY VIEW — Day-of-Week Analysis =====
+function renderDaily(range){
+  destroyCharts();
+  document.getElementById('weeklyDelta').style.display='none';
+  const DOW_ORDER=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const DOW_SHORT=['Mon','Tue','Wed','Thu','Fri','Sat'];
+  const DOW_COLORS=['#2563eb','#7c3aed','#059669','#d97706','#dc2626','#6b7280'];
+
+  // Collect all daily records from the range
+  const allDaily=[];
+  range.forEach(w=>{
+    if(w.daily&&w.daily.length){
+      w.daily.forEach(d=>allDaily.push({...d,week:w.we}));
+    }
+  });
+
+  if(!allDaily.length){
+    document.getElementById('dowSummary').innerHTML='<p style="color:var(--gray);padding:20px;text-align:center">No daily data available for selected range.</p>';
+    document.getElementById('dailyBody').innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--gray);padding:20px">No daily data</td></tr>';
+    return;
+  }
+
+  // Aggregate by day of week
+  const dowAgg={};
+  DOW_ORDER.forEach(d=>{dowAgg[d]={count:0,del_stops:0,del_pkgs:0,pu_stops:0,pu_pkgs:0,total_stops:0,ec_stops:0,ec_pkgs:0,lp_pct:0,lp_amt:0}});
+  allDaily.forEach(d=>{
+    const a=dowAgg[d.dow];
+    if(!a)return;
+    a.count++;
+    a.del_stops+=d.del_stops||0;
+    a.del_pkgs+=d.del_pkg||0;
+    a.pu_stops+=d.pu_stops||0;
+    a.pu_pkgs+=d.pu_pkg||0;
+    a.total_stops+=d.total_stops||0;
+    a.ec_stops+=d.ec_stops||0;
+    a.ec_pkgs+=d.ec_pkg||0;
+    a.lp_pct+=d.lp_pct||0;
+    a.lp_amt+=d.lp_amt||0;
+  });
+
+  // Calculate averages
+  const dowAvg=DOW_ORDER.map((dow,i)=>{
+    const a=dowAgg[dow];
+    const n=a.count||1;
+    return{
+      dow,short:DOW_SHORT[i],color:DOW_COLORS[i],count:a.count,
+      del_stops:Math.round(a.del_stops/n),del_pkgs:Math.round(a.del_pkgs/n),
+      pu_stops:Math.round(a.pu_stops/n),pu_pkgs:Math.round(a.pu_pkgs/n),
+      total_stops:Math.round(a.total_stops/n),
+      ec_stops:Math.round(a.ec_stops/n),ec_pkgs:Math.round(a.ec_pkgs/n),
+      lp_pct:a.count>0?(a.lp_pct/n).toFixed(2):0,
+      lp_amt:Math.round(a.lp_amt/n),
+      ec_pct:a.total_stops>0?((a.ec_stops/a.total_stops)*100).toFixed(1):0
+    };
+  });
+
+  // Find busiest & lightest day for staffing insight
+  const maxStops=Math.max(...dowAvg.map(d=>d.total_stops));
+  const minStops=Math.min(...dowAvg.filter(d=>d.count>0).map(d=>d.total_stops));
+
+  // Chart 1: Stops by DOW — grouped bar (delivery vs pickup vs ecommerce)
+  charts.dowStops=new Chart(document.getElementById('cDowStops'),{type:'bar',data:{
+    labels:DOW_SHORT,
+    datasets:[
+      {label:'Delivery',data:dowAvg.map(d=>d.del_stops),backgroundColor:'#8b5cf6',borderRadius:4,stack:'s'},
+      {label:'Pickup',data:dowAvg.map(d=>d.pu_stops),backgroundColor:'#c4b5fd',borderRadius:4,stack:'s'},
+      {label:'E-Commerce',data:dowAvg.map(d=>d.ec_stops),backgroundColor:'#6d28d9',borderRadius:4,stack:'s'}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+      tooltip:{callbacks:{afterBody:(items)=>{
+        const i=items[0].dataIndex;const d=dowAvg[i];
+        return 'Avg total: '+d.total_stops+' stops ('+d.count+' days sampled)';
+      }}}},
+    scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{callback:v=>v.toLocaleString()},
+      title:{display:true,text:'Avg Stops per Day',font:{size:11}}}}}});
+
+  // Chart 2: Packages by DOW
+  charts.dowPkgs=new Chart(document.getElementById('cDowPkgs'),{type:'bar',data:{
+    labels:DOW_SHORT,
+    datasets:[
+      {label:'Delivery',data:dowAvg.map(d=>d.del_pkgs),backgroundColor:'#22c55e',borderRadius:4,stack:'s'},
+      {label:'Pickup',data:dowAvg.map(d=>d.pu_pkgs),backgroundColor:'#86efac',borderRadius:4,stack:'s'},
+      {label:'E-Commerce',data:dowAvg.map(d=>d.ec_pkgs),backgroundColor:'#15803d',borderRadius:4,stack:'s'}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}}},
+    scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{callback:v=>v.toLocaleString()},
+      title:{display:true,text:'Avg Packages per Day',font:{size:11}}}}}});
+
+  // Chart 3: E-Commerce % by DOW
+  const ecPctByDow=dowAvg.map(d=>parseFloat(d.ec_pct));
+  charts.dowEc=new Chart(document.getElementById('cDowEc'),{type:'bar',data:{
+    labels:DOW_SHORT,
+    datasets:[{label:'E-Commerce % of Stops',data:ecPctByDow,
+      backgroundColor:DOW_COLORS.map(c=>c+'80'),borderColor:DOW_COLORS,borderWidth:2,borderRadius:4}]
+  },options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y.toFixed(1)+'% e-commerce'}}},
+    scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+'%'},title:{display:true,text:'E-Commerce % of Total Stops',font:{size:11}}}}}});
+
+  // Chart 4: Daily volume trend line (all days chronologically)
+  const sortedDaily=[...allDaily].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const dailyLabels=sortedDaily.map(d=>{
+    const parts=d.date.split('/');
+    return parts[0]+'/'+parts[1];
+  });
+  charts.dailyTrend=new Chart(document.getElementById('cDailyTrend'),{type:'line',data:{
+    labels:dailyLabels,
+    datasets:[
+      {label:'Total Stops',data:sortedDaily.map(d=>d.total_stops),borderColor:'#0d9488',borderWidth:2,pointRadius:2,tension:.3,fill:false},
+      {label:'E-Com Stops',data:sortedDaily.map(d=>d.ec_stops),borderColor:'#059669',borderWidth:1.5,pointRadius:1,tension:.3,fill:false,borderDash:[4,4]}
+    ]},options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10,font:{size:11}}},
+      tooltip:{callbacks:{title:items=>{const d=sortedDaily[items[0].dataIndex];return d.date+' ('+d.dow+')'}}}},
+    scales:{y:{beginAtZero:true,ticks:{callback:v=>v.toLocaleString()},title:{display:true,text:'Stops',font:{size:11}}}}}});
+
+  // DOW Summary cards (for staffing)
+  const activeDow=dowAvg.filter(d=>d.count>0);
+  const busiestDay=activeDow.reduce((a,b)=>b.total_stops>a.total_stops?b:a);
+  const lightestDay=activeDow.reduce((a,b)=>b.total_stops<a.total_stops?b:a);
+  const overallAvg=Math.round(activeDow.reduce((s,d)=>s+d.total_stops,0)/activeDow.length);
+  const hasFullDaily=allDaily.some(d=>(d.del_stops||0)>0);
+  const dataNote=hasFullDaily?'':'<div style="font-size:11px;color:#92400e;margin-top:4px"><em>Note: Early weeks only include e-commerce stop data. Later weeks include all stop types.</em></div>';
+
+  document.getElementById('dowSummary').innerHTML=`
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 16px;margin-bottom:12px;font-size:13px;line-height:1.6">
+      <strong style="color:#065f46">Staffing Insight:</strong>
+      <strong>${busiestDay.dow}</strong> averages <strong>${fi(busiestDay.total_stops)} stops/day</strong> (busiest),
+      while <strong>${lightestDay.dow}</strong> averages <strong>${fi(lightestDay.total_stops)} stops/day</strong> (lightest) &mdash;
+      a <strong>${Math.round((busiestDay.total_stops-lightestDay.total_stops)/lightestDay.total_stops*100)}% volume swing</strong> between days.
+      The daily average across all days is <strong>${fi(overallAvg)} stops</strong>.
+      ${dataNote}
+    </div>
+    <div class="dow-summary">
+      ${activeDow.map(d=>{
+        const pctOfAvg=overallAvg>0?Math.round(d.total_stops/overallAvg*100):100;
+        const diff=d.total_stops-overallAvg;
+        const diffSign=diff>=0?'+':'';
+        const barColor=pctOfAvg>110?'var(--red)':pctOfAvg<90?'var(--blue)':'var(--green)';
+        const statusLabel=pctOfAvg>110?'Above avg':pctOfAvg<90?'Below avg':'Near avg';
+        return `<div class="dow-card">
+          <div class="dow-label">${d.dow}</div>
+          <div class="dow-val" style="color:${barColor}">${fi(d.total_stops)}</div>
+          <div class="dow-sub">avg stops/day</div>
+          <div style="margin-top:6px;font-size:11px;line-height:1.5">
+            <div><strong>${fi(d.del_pkgs)}</strong> <span style="color:var(--gray)">delivery pkgs</span></div>
+            <div><strong>${fi(d.pu_pkgs)}</strong> <span style="color:var(--gray)">pickup pkgs</span></div>
+            <div><strong>${fi(d.ec_pkgs)}</strong> <span style="color:var(--gray)">e-com pkgs</span></div>
+          </div>
+          <div style="margin-top:6px;height:4px;background:#e2e8f0;border-radius:2px;overflow:hidden">
+            <div style="width:${Math.min(pctOfAvg,150)}%;height:100%;background:${barColor};border-radius:2px"></div>
+          </div>
+          <div style="font-size:10px;margin-top:3px">
+            <span style="color:${barColor};font-weight:600">${statusLabel}</span>
+            <span style="color:var(--gray)"> &mdash; ${diffSign}${fi(diff)} stops (${pctOfAvg}% of avg)</span>
+          </div>
+          <div style="font-size:10px;color:var(--gray);margin-top:1px">${d.count} days sampled</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // Daily detail table
+  const sorted=[...allDaily].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  document.getElementById('dailyBody').innerHTML=sorted.map(d=>{
+    const isHigh=(d.total_stops||0)>maxStops*0.9;
+    const isLow=(d.total_stops||0)<minStops*1.1;
+    const rowStyle=isHigh?'background:#fef2f2':isLow?'background:#eff6ff':'';
+    return `<tr style="${rowStyle}">
+      <td>${d.date}</td>
+      <td style="font-weight:600">${d.dow}</td>
+      <td class="num">${fi(d.del_stops||0)}</td>
+      <td class="num">${fi(d.del_pkg||0)}</td>
+      <td class="num">${fi(d.pu_stops||0)}</td>
+      <td class="num">${fi(d.pu_pkg||0)}</td>
+      <td class="num"><strong>${fi(d.total_stops||0)}</strong></td>
+      <td class="num">${fi(d.ec_stops||0)}</td>
+      <td class="num">${fi(d.ec_pkg||0)}</td>
+      <td class="num">${(d.lp_pct||0).toFixed(2)}%</td>
+      <td class="num">${fm(d.lp_amt||0)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function exportCSV(){
+  const range=getRange();
+  if(!range.length) return;
+  const headers=['Week','Net Settlement','P&D Revenue','Fixed Charges','Total Charges','Total Pkgs','PU Pkgs','Del Pkgs','Ecom Pkgs','Total Stops','PU Stops','Del Stops','Ecom Stops','Drivers','Driver-Days','Net/Route','LP %','Fuel Surge','Peak Charge','P&D Adj','Large Pkg','Fuel Current','Fuel Base','Service Charge','Time Definite','Doubles','Non-Scan'];
+  const rows=range.map(w=>{
+    const dd=w.driver_days;
+    return[w.we,w.net,w.pd,w.oc,w.tc,w.pp+w.dp+w.ep,w.pp,w.dp,w.ep,w.ts,w.ps,w.dss,w.es,w.dc,dd,dd>0?(w.net/dd).toFixed(2):0,w.desig,w.fs,w.peak,w.adjn||0,w.lg,w.cf,w.bf,w.svc,w.td,w.dbl,w.ns];
+  });
+  const csv=[headers.join(','),...rows.map(r=>r.join(','))].join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='FML_Dashboard_Export_'+range[0].we.replace(/\//g,'-')+'_to_'+range[range.length-1].we.replace(/\//g,'-')+'.csv';
+  a.click();URL.revokeObjectURL(url);
+}
+
+// Expose functions to global scope for HTML onclick/onchange handlers
+window.setView = setView;
+window.onRangeChange = onRangeChange;
+window.render = render;
+window.exportCSV = exportCSV;
+
+render();
+})();
+</script>
+</body>
+</html>
